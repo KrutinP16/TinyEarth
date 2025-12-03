@@ -99,7 +99,7 @@ region_choices = (
     ["All"]
     + list(manual_region_map.keys())
     + ["UTSA Main Campus"]
-    + sorted(df["Zip Code"].unique().astype(str))
+    
 )
 
 
@@ -167,6 +167,9 @@ true_numerical_columns = [
 
 categorical_columns = ["Zip Code"]
 
+# For variable selection in plots, exclude Zip Code
+plot_variable_columns = true_numerical_columns  # Only numerical columns for plotting
+
 all_columns = true_numerical_columns + categorical_columns
 
 # Define columns of interest for the pie chart and stacked bar plot
@@ -186,7 +189,32 @@ columns_of_interest = [
 
 # Define the UI
 app_ui = ui.page_fluid(
-    ui.h2("Tiny Earth Explorer", style="text-align: center; margin-bottom: 20px;)"),
+    ui.tags.head(
+         ui.tags.meta(name="viewport", content="width=device-width, initial-scale=1"),
+        ui.tags.style("""
+            /* Make all form labels white */
+            label {
+                color: white !important;
+            }
+            /* Make filter labels black */
+            label[for="profile_region_filter"],
+            label[for="hist_var"],
+            label[for="hist_region_filter"],
+            label[for="static_x"],
+            label[for="static_y"],
+            label[for="static_region_filter"],
+            label[for="interactive_x"],
+            label[for="interactive_y"],
+            label[for="interactive_region_filter"] {
+                color: black !important;
+            }
+            /* Ensure plot axis labels are visible */
+            .matplotlib-figure text {
+                color: black !important;
+            }
+        """)
+    ),
+    ui.h2("Tiny Earth Explorer", style="text-align: center; margin-bottom: 20px;"),
     ui.layout_sidebar(
         ui.sidebar(
             open="closed",  # Sidebar starts closed
@@ -199,12 +227,12 @@ app_ui = ui.page_fluid(
                 ui.h4("Isolate Profile"),
                 ui.input_select(
                     id="profile_region_filter",
-                    label="Filter by Region, Campus, or Zip Codes:",
+                    label="Filter by Regions of Bexar County:",
                     choices=region_choices,
                     selected="All",
                 ),
             ),
-            ui.column(9, ui.output_plot("zip_profile", height="400px")),
+            ui.column(9, ui.output_plot("zip_profile", height="700px")),
         ),
         ui.row(
             # Histogram Section
@@ -214,12 +242,12 @@ app_ui = ui.page_fluid(
                 ui.input_select(
                     id="hist_var",
                     label="Select a variable for histogram:",
-                    choices=all_columns,
+                    choices=plot_variable_columns,
                     selected=true_numerical_columns[0],
                 ),
                 ui.input_select(
                     id="hist_region_filter",
-                    label="Filter by Region, Campus, or Zip Codes:",
+                    label="Filter by Regions of Bexar County:",
                     choices=region_choices,
                     selected="All",
                 ),
@@ -234,18 +262,18 @@ app_ui = ui.page_fluid(
                 ui.input_select(
                     id="static_x",
                     label="Select X-axis for static scatterplot:",
-                    choices=all_columns,
+                    choices=plot_variable_columns,
                     selected=true_numerical_columns[0],
                 ),
                 ui.input_select(
                     id="static_y",
                     label="Select Y-axis for static scatterplot:",
-                    choices=all_columns,
+                    choices=plot_variable_columns,
                     selected=true_numerical_columns[1],
                 ),
                 ui.input_select(
                     id="static_region_filter",
-                    label="Filter by Region, Campus, or Zip Codes:",
+                    label="Filter by Regions of Bexar County:",
                     choices=region_choices,
                     selected="All",
                 ),
@@ -261,21 +289,22 @@ app_ui = ui.page_fluid(
                 ui.input_select(
                     id="interactive_x",
                     label="Select X-axis for interactive scatterplot:",
-                    choices=all_columns,
+                    choices=plot_variable_columns,
                     selected=true_numerical_columns[2],
                 ),
                 ui.input_select(
                     id="interactive_y",
                     label="Select Y-axis for interactive scatterplot:",
-                    choices=all_columns,
+                    choices=plot_variable_columns,
                     selected=true_numerical_columns[3],
                 ),
                 ui.input_select(
                     id="interactive_region_filter",
-                    label="Filter by Region, Campus, or Zip Codes:",
+                    label="Filter by Regions of Bexar County:",
                     choices=region_choices,
                     selected="All",
                 ),
+
             ),
             ui.column(9, ui.output_ui("interactive_scatterplot", height="400px")),
         ),
@@ -285,9 +314,9 @@ app_ui = ui.page_fluid(
     ui.row(
         ui.column(
             12,
-            ui.h4("Pathogen Data", style="text-align: center"),
+            ui.h4("Tiny Earth Soil Samples", style="text-align: center"),
             ui.tags.a(
-                "Access Pathogen Page",
+                "Access Soil Sample Localities",
                 href="pathogen_map.html",
                 target="_blank",
                 style="display: block; margin: 0 auto; padding: 10px 20px; background-color: #007bff; color: white; text-decoration: none; border-radius: 5px; text-align: center;",
@@ -337,14 +366,14 @@ def server(input, output, session):
 
             # Handle case where no data is available
             if len(filtered_data) == 0:
-                plt.figure(figsize=(10, 6))
+                plt.figure(figsize=(15, 12))
                 plt.text(
                     0.5,
                     0.5,
                     f"No data available for {title_text}",
                     horizontalalignment="center",
                     verticalalignment="center",
-                    fontsize=14,
+                    fontsize=18,
                 )
                 plt.axis("off")
                 return plt.gcf()
@@ -362,61 +391,65 @@ def server(input, output, session):
                 ascending=False
             )
 
-            # Create bar chart with larger figure size
-            fig, ax = plt.subplots(figsize=(20, 8))
-
-            # Plot the data with equal bar width
+            # Increased figure size to match other plots
+            fig, ax = plt.subplots(figsize=(15, 12), facecolor='white')
+            
+            # Plot the data
             bars = ax.bar(
                 filtered_values.index,
                 filtered_values.values,
                 color=plt.cm.viridis(np.linspace(0, 0.8, len(filtered_values))),
-                width=0.5,
+                width=0.7,
             )
 
-            # Improve readability with larger fonts
-            plt.xticks(rotation=20, ha="right", fontsize=9)
-            plt.yticks(fontsize=9)
+            # Better x-axis label formatting - match other plots
+            plt.xticks(rotation=60, ha="right", fontsize=10)
+            plt.yticks(fontsize=12)
+            
+         
+            # Make axis labels visible with smaller font sizes
+            plt.xlabel("Isolate Characteristics", fontsize=10, labelpad=20)  # Reduced from 12 to 10
+            plt.ylabel("Frequency Counts", fontsize=10, labelpad=10)  # Reduced from 12 to 10
 
-            # Adjust y-axis label
-            plt.ylabel("Frequency Counts", fontsize=9)
+            # Title with font size matching other plots - ensure it's visible
+            plt.title(title_text, fontsize=16, pad=20, color='black')
 
-            # Adjust the title
-            plt.title(f"Isolate Profile for {title_text}", size=12, pad=20)
-
-            # Add value labels on top of bars
+            # Add value labels on top of bars - removed bold
             for rect in bars:
                 height = rect.get_height()
                 ax.text(
                     rect.get_x() + rect.get_width() / 2.0,
-                    height - 0.1 if height > 0.5 else height + 0.1,
+                    height + max(filtered_values.values) * 0.05,
                     f"{int(height)}",
                     ha="center",
-                    va="bottom",
-                    fontsize=10,
+                    va="top",
+                    fontsize=14,
                     color="black",
+                    
                 )
 
-            # Add Temperature, CFUs/g, and Number of samples as text annotations
-            props = dict(boxstyle="round", facecolor="white", alpha=0.8)
-            text_str = f"Average Temperature: {temp_value:.2f}\nAverage CFUs/g: {cfu_value:.2f}\nNumber of samples: {num_samples}"
+            # Add Temperature, CFUs/g, and Number of samples
+            props = dict(boxstyle="round,pad=0.5", facecolor="white", alpha=0.8)
+            text_str = f"Avg Temp: {temp_value:.1f}°\nAvg CFUs/g: {cfu_value:.1f}\nSamples: {num_samples}"
             ax.text(
-                0.99,
+                0.985,
                 0.95,
                 text_str,
                 transform=ax.transAxes,
-                fontsize=10,
+                fontsize=11,
                 verticalalignment="top",
                 horizontalalignment="right",
                 bbox=props,
             )
 
-            # Adjust layout to leave space for the box
-            fig.subplots_adjust(right=0.85)
-
+            # Adjust layout with proper margins
+            plt.tight_layout()
+            plt.subplots_adjust(bottom=0.40, left=0.08, right=0.95, top=0.90)
+            
             return fig
 
         except Exception as e:
-            plt.figure(figsize=(15, 6))
+            plt.figure(figsize=(15, 12))
             plt.text(
                 0.5,
                 0.5,
@@ -495,6 +528,7 @@ def server(input, output, session):
             plt.axis("off")
             return plt.gcf()
 
+
     @output
     @render.plot
     def static_scatterplot():
@@ -511,17 +545,24 @@ def server(input, output, session):
 
             data_point_count = len(filtered_data)
 
-            use_hue = (
-                "Zip Code" in filtered_data.columns
-                and len(filtered_data["Zip Code"].unique()) > 1
-            )
+            # Create a region column based on ZIP codes
+            filtered_data = filtered_data.copy()
+            filtered_data['Region'] = filtered_data['Zip Code'].astype(str).map(zip_to_region)
+            
+            # Handle UTSA Main Campus specifically
+            filtered_data.loc[filtered_data['Zip Code'].astype(str) == '78249', 'Region'] = 'UTSA Main Campus'
+            
+            # Fill any unmapped ZIP codes with 'Other'
+            filtered_data['Region'] = filtered_data['Region'].fillna('Other')
 
-            # Create scatterplot
+            use_hue = len(filtered_data['Region'].unique()) > 1
+
+            # Create scatterplot with region-based coloring
             scatter = sns.scatterplot(
                 data=filtered_data,
                 x=x_var,
                 y=y_var,
-                hue="Zip Code" if use_hue else None,
+                hue="Region" if use_hue else None,
                 palette="viridis" if use_hue else None,
                 alpha=0.7,
                 s=80,
@@ -577,7 +618,7 @@ def server(input, output, session):
             ax.grid(linestyle="--", alpha=0.3)
 
             if scatter.get_legend() is not None:
-                scatter.get_legend().set_title("ZIP Code")
+                scatter.get_legend().set_title("Region")
 
             plt.tight_layout(pad=2.0)
             return fig
@@ -592,6 +633,7 @@ def server(input, output, session):
             )
             plt.axis("off")
             return plt.gcf()
+
 
     @output
     @render.ui
